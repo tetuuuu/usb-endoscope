@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b111b">
+  <title>Dearsee USB 内視鏡ビューアー</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1a2a'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="14.5" cy="9.5" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <small>LOCAL USB VIEWER</small>
+        <h1>Dearsee 内視鏡</h1>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span id="hudMetrics" class="pill pill-metrics" hidden>640×480 · — fps</span>
+      <span id="status" class="pill pill-status" data-state="idle" role="status">未接続</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="viewer-card">
+      <div id="screen" tabindex="-1">
+        <canvas id="canvas" width="640" height="480" aria-label="内視鏡の映像"></canvas>
+        <div id="gridLayer" class="grid-overlay" hidden aria-hidden="true"></div>
+        <div id="shutterFlash" class="shutter-flash" aria-hidden="true"></div>
+
+        <div class="hud-top">
+          <span id="recBadge" class="hud-badge hud-rec" hidden>● REC <span id="recTimer">00:00</span></span>
+          <span id="freezeBadge" class="hud-badge hud-freeze" hidden>⏸ 一時停止中</span>
+          <button id="zoomBadge" type="button" class="hud-badge hud-zoom" hidden title="タップでズーム・位置をリセット">1.0× リセット</button>
+        </div>
+
+        <div id="toast" class="hud-toast" hidden role="status"></div>
+
+        <div id="placeholder" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 2v5m0 10v5M4.93 4.93l3.54 3.54m7.06 7.06 3.54 3.54M2 12h5m10 0h5M4.93 19.07l3.54-3.54m7.06-7.06 3.54-3.54"/>
+              <circle cx="12" cy="12" r="4"/>
+            </svg>
+          </div>
+          <p class="empty-title">USBカメラを接続して映像を表示</p>
+          <p class="empty-sub">Android版Chrome（USB OTG接続）および Windows版Chrome / Edge に対応。<br>映像処理・保存はすべて端末内で完結し、外部へ一切送信されません。</p>
+          <button id="connectHero" type="button" class="btn primary hero-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7v6a3 3 0 0 0 6 0V7M12 16v5M8 3v4M16 3v4M7 7h10"/></svg>
+            USBカメラを接続
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="カメラ操作">
+        <button id="connect" type="button" class="btn primary">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7v6a3 3 0 0 0 6 0V7M12 16v5M8 3v4M16 3v4M7 7h10"/></svg>
+          <span>接続</span>
+        </button>
+        <button id="disconnect" type="button" class="btn" disabled>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <span>切断</span>
+        </button>
+        <button id="snapshot" type="button" class="btn accent-shot" disabled>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-2h6l2 2h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="14" r="3.5"/></svg>
+          <span>静止画</span>
+        </button>
+        <button id="freeze" type="button" class="btn" disabled aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+          <span id="freezeLabel">一時停止</span>
+        </button>
+        <button id="record" type="button" class="btn" disabled>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.8" fill="currentColor" stroke="none"/></svg>
+          <span id="recordLabel">録画</span>
+        </button>
+        <button id="rotate" type="button" class="btn">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span>90°回転</span>
+        </button>
+        <button id="fullscreen" type="button" class="btn">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+          <span>全画面</span>
+        </button>
+      </div>
+
+      <p id="error" role="alert"></p>
+
+      <div class="adjustments">
+        <div class="slider-group">
+          <div class="slider-row">
+            <label for="zoom">ズーム</label>
+            <input id="zoom" type="range" min="1" max="4" step="0.1" value="1">
+            <output id="zoomValue">1.0×</output>
+          </div>
+          <div class="slider-row">
+            <label for="brightness">明るさ</label>
+            <input id="brightness" type="range" min="50" max="180" step="5" value="100">
+            <output id="brightnessValue">100%</output>
+          </div>
+          <div class="slider-row">
+            <label for="contrast">コントラスト</label>
+            <input id="contrast" type="range" min="50" max="180" step="5" value="100">
+            <output id="contrastValue">100%</output>
+          </div>
+        </div>
+        <div class="toggle-group">
+          <label class="chip-toggle"><input id="flipX" type="checkbox"><span>水平反転</span></label>
+          <label class="chip-toggle"><input id="flipY" type="checkbox"><span>垂直反転</span></label>
+          <label class="chip-toggle"><input id="gridToggle" type="checkbox"><span>グリッド線</span></label>
+          <label class="chip-toggle"><input id="hwShutter" type="checkbox" checked><span>本体ボタン撮影</span></label>
+          <button id="resetView" type="button" class="btn btn-sm">表示リセット</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <details id="diagDetails" class="diag-details">
+        <summary>
+          <span>接続設定・USB診断</span>
+          <span class="summary-hint">タップで開閉</span>
+        </summary>
+        <div class="diag-body">
+          <div class="field-stack">
+            <label for="initMode">USB初期化モード</label>
+            <select id="initMode">
+              <option value="iap-drain" selected>推奨：iAP (EP0x82) 吸出し + 開始</option>
+              <option value="minimal">従来：最小開始（Interface 1のみ）</option>
+              <option value="iap">比較：iAP MFiプローブ + EP0x82待受</option>
+              <option value="iap-echo">比較：iAP MFiエコー応答 + 待受</option>
+              <option value="ep1-wake">比較：EP0x01 Wake + 開始</option>
+            </select>
+          </div>
+          <div class="field-stack">
+            <label for="outputMode">出力フォーマット</label>
+            <select id="outputMode" disabled>
+              <option>640 × 480 JPEG（実機確認済み）</option>
+            </select>
+          </div>
+
+          <dl id="diagnostics"></dl>
+
+          <div class="diag-actions">
+            <button id="export" type="button" class="btn btn-block">診断ログ（JSON）を保存</button>
+          </div>
+          <p class="note">
+            ピンチ操作やマウスホイールでズーム、拡大中はドラッグで表示位置を移動できます（ダブルタップでリセット）。<br>
+            Androidはそのまま `EP0x82` 吸出しが有効になります。Windowsで周期停止を解消する場合は `Interface 0 (MI_00)` にも WinUSB を割り当ててください。
+          </p>
+        </div>
+      </details>
+    </aside>
+  </main>
+
+  <footer>WebUSB · 完全ローカル処理 · 外部送信なし · 対象機器 2CE3:3828</footer>
+  <script type="module" src="./src/app.mjs"></script>
+</body>
+</html>

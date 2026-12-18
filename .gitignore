@@ -1,0 +1,16 @@
+.deps/
+references/
+captures/
+analysis/
+web/dist/
+.local-server/
+__pycache__/
+node_modules/
+*.apk
+*.pcap*
+*.bin
+*.jpg
+*.jpeg
+*.png
+*.webm
+*diagnostics*.json

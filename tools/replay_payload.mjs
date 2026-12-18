@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {JpegStream} from '../web/src/protocol.mjs';
+const source=process.argv[2],chunkSize=Number(process.argv[3]||17408);
+if(!source)throw new Error('Usage: node tools/replay_payload.mjs path/to/payload.bin [chunk-size]');
+const data=fs.readFileSync(source),dir=path.join(path.dirname(source),`replay-${chunkSize}`);fs.mkdirSync(dir,{recursive:true});
+let count=0;const drops={},hash=createHash('sha256');
+const parser=new JpegStream(frame=>{count++;hash.update(frame);fs.writeFileSync(path.join(dir,`frame-${String(count).padStart(5,'0')}.jpg`),frame);},(reason,n=1)=>drops[reason]=(drops[reason]||0)+n);
+for(let i=0;i<data.length;i+=chunkSize)parser.feed(data.subarray(i,i+chunkSize));
+const result={source,chunkSize,bytes:data.length,frames:count,drops,sha256:hash.digest('hex')};fs.writeFileSync(path.join(dir,'summary.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
